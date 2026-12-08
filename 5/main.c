@@ -2,116 +2,179 @@
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
-#include <math.h>
+#include <stdbool.h>
 
 
-// hardcoded number of button presses (idk how to do this otherwise, probably using a heap allocated array)
-//typedef struct {
-//	size_t first;
-//	size_t second;
-//	size_t third;
-//} sequence;
+// For part 2 I will try a recursive function that in the recursive part:
+// Loops through each button and calls the recursive function 
+// And the base case occurs when the value has already occured before in the history of button presses
 
-void append(char *output, char ch);
-void replace(char *output, char from, char to);
-void multiply(char *output, uint64_t n);
-void divide(char *output, uint64_t n);
-void octal(char *output);
-void backspace(char *output);
+typedef struct {
+	uint64_t* values;
+	size_t size;
+	size_t capacity;
+} vec;
 
-void press_sequence(ssize_t *seq, char *output, char** buttons, size_t n) {
-	for (size_t i = 0; i < n; i++) {
-		size_t idx = *(seq + i);
-		if (idx == -1) return;
+vec *vec_init() {
+	// starting with 64 elements
+	vec *vect = malloc(sizeof(vec));
+	vect->size = 0;
+	vect->capacity = 64;
+	vect->values = malloc(vect->capacity * sizeof(uint64_t));
+	return vect;
+}
 
-	  	char first_char = buttons[idx][1];
-		switch (first_char) {
-			case '0':
-			case '1':
-			case '2':
-			case '3':
-			case '4':
-			case '5':
-			case '6':
-			case '7':
-			case '8':
-			case '9':
-				if (buttons[idx][2] == ']') append(output, first_char);
-				else replace(output, buttons[idx][1], buttons[idx][4]);
-				break;
-			
-			case '*':
-				multiply(output, buttons[idx][2] - 48);
-				break;
+void vec_increase(vec *vec) {
+	vec->capacity *= 2;
+	vec->values = realloc(vec->values, vec->capacity * sizeof(uint64_t));
+}
 
-			case '/':
-				divide(output, buttons[idx][2] - 48);
-				break;
-			
-			case 'o':
-				octal(output);
-				break;
+void vec_add(vec *vec, uint64_t val) {
+	if (vec->size >= vec->capacity) vec_increase(vec);
+	vec->values[vec->size++] = val;
+}
 
-			case 'b':
-				backspace(output);
-				break;
+void vec_pop(vec *vec) {
+	if (vec->size > 0) vec->size--;
+}
+
+void append(   uint64_t *val, char ch);
+void replace(  uint64_t *val, char from, char to);
+void multiply( uint64_t *val, uint64_t n);
+void divide(   uint64_t *val, uint64_t n);
+void octal(    uint64_t *val);
+void backspace(uint64_t *val);
+
+uint64_t comp_button(char *button, uint64_t val) {
+	char first_char = button[1];
+	switch (first_char) {
+		case '0':
+		case '1':
+		case '2':
+		case '3':
+		case '4':
+		case '5':
+		case '6':
+		case '7':
+		case '8':
+		case '9':
+			if (button[2] == ']') append(&val, first_char);
+			else replace(&val, button[1], button[4]);
+			break;
+		
+		case '*':
+			multiply(&val, button[2] - 48);
+			break;
+
+		case '/':
+			divide(&val, button[2] - 48);
+			break;
+		
+		case 'o':
+			octal(&val);
+			break;
+
+		case 'b':
+			backspace(&val);
+			break;
+	}
+	return val;
+}
+
+
+
+void append(uint64_t *val, char ch) {
+	char val_str[21] = {'\0'};	// UINT_64_MAX is 20 chars
+	sprintf(val_str, "%lu", *val);
+	if (*val_str == '0') {
+		*val_str = ch;
+	} else {
+		char *it = val_str;
+		while (*it != '\0') it++;
+		*it = ch;
+	}
+
+	*val = atoll(val_str);
+}
+
+void replace(uint64_t *val, char from, char to) {
+	char val_str[21] = {'\0'};	// UINT_64_MAX is 20 chars
+	sprintf(val_str, "%lu", *val);
+
+	for (char *it = val_str; *it != '\0'; it++) {
+		if (*it == from) *it = to;
+	}
+
+	*val = atoll(val_str);
+}
+
+void multiply(uint64_t *val, uint64_t n) {
+	*val *= n;
+}
+
+void divide(uint64_t *val, uint64_t n) {
+	*val /= n;
+}
+
+void octal(uint64_t *val) {
+	char val_str[21] = {'\0'};	// UINT_64_MAX is 20 chars
+	sprintf(val_str, "%lu", *val);
+
+	// zeroing output
+	for (char *it = val_str; *it != '\0'; it++) *it = '\0';
+	sprintf(val_str, "%o", (int) *val);
+	
+	*val = atoll(val_str);
+	return;
+
+}
+
+void backspace(uint64_t *val) {
+	char val_str[21] = {'\0'};	// UINT_64_MAX is 20 chars
+	sprintf(val_str, "%lu", *val);
+
+	char *it = val_str;
+	while (*(it) != '\0') it++;
+	if (it - 1 == val_str) *(it - 1) = '0';
+	else *(it - 1) = '\0';
+
+	*val = atoll(val_str);
+	return;
+}
+
+//  press_button(button) {
+// 		new_value = comp_button(button, value)
+// 	 	if (new_value > 9999) return
+// 	 	if (new_value not in history) {
+// 	 		history.append(value)
+// 			res += value
+//
+// 	 		for (new_button in button_opts) {
+// 	 			press_button(new_button, value)
+// 	 		}
+// 	 		history.pop()
+// 	 	}
+// 	 	return
+//	}
+// recursive function start
+void press_button(char **buttons, size_t num_buttons, size_t button_idx, vec *hist, uint64_t *res, uint64_t val) {
+	uint64_t new_val = comp_button(buttons[button_idx], val);
+	if (new_val > 9999) return;	
+	
+	bool val_in_hist = false;
+	for (size_t i = 0; i < hist->size; i++) {
+		if (new_val == hist->values[i]) val_in_hist = true;
+	}
+
+	if (!val_in_hist) {
+		vec_add(hist, new_val);
+		*res += new_val;
+
+		for (size_t i = 0; i < num_buttons; i++) {
+			press_button(buttons, num_buttons, i, hist, res, new_val);
 		}
+		//vec_pop(hist);
 	}
-	return;
-}
-
-void append(char *output, char ch) {
-	if (*output == '0') {
-		*output = ch;
-		return;
-	}
-
-	char *output_it = output;
-	while (*output_it != '\0') output_it++;
-	*output_it = ch;
-	return;
-}
-
-void replace(char *output, char from, char to) {
-	for (char *output_it = output; *output_it != '\0'; output_it++) {
-		if (*output_it == from) *output_it = to;
-	}
-	return;
-}
-
-void multiply(char *output, uint64_t n) {
-	uint64_t out = atol(output);
-	out *= n;
-	// zeroing output
-	for (char *output_it = output; *output_it != '\0'; output_it++) *output_it = '\0';
-	sprintf(output, "%lu", out);
-	return;
-}
-
-void divide(char *output, uint64_t n) {
-	uint64_t out = atol(output);
-	out /= n;
-	// zeroing output
-	for (char *output_it = output; *output_it != '\0'; output_it++) *output_it = '\0';
-	sprintf(output, "%lu", out);
-	return;
-}
-
-void octal(char *output) {
-	uint64_t out = atol(output);
-	// zeroing output
-	for (char *output_it = output; *output_it != '\0'; output_it++) *output_it = '\0';
-	sprintf(output, "%o", (int) out); // check if this works
-	return;
-
-}
-
-void backspace(char *output) {
-	char *output_it = output;
-	while (*(output_it) != '\0') output_it++;
-	if (output_it - 1 == output) *(output_it - 1) = '0';
-	else *(output_it - 1) = '\0';
-	return;
 }
 
 int main(int argc, char **argv) {
@@ -155,77 +218,17 @@ int main(int argc, char **argv) {
 		last_char = *line_it;
 	}
 
-	size_t num_presses = 3;
-	size_t num_output_opts = 0;
-	// since we also have the option to only press the button once or twice:
-	for (size_t i = 1; i <= num_presses; i++) {
-		num_output_opts += pow(num_buttons, i);
-	}
-
-	// output init (storing as strings)
-	char **output = malloc(num_output_opts * sizeof(char*));
-	for (size_t i = 0; i < num_output_opts; i++) {
-		//hopefully 20 characters is enough
-		size_t output_str_len = 21;
-		output[i] = malloc(output_str_len * sizeof(char));	
-		// initializing output with 0
-		output[i][0] = '0';
-		for (size_t j = 1; j < output_str_len; j++) output[i][j] = '\0';
-	}
-
-	// for every output we store the sequence of indexes
-	ssize_t **sequences = malloc(num_output_opts * sizeof(ssize_t*));
-	for (size_t i = 0; i < num_output_opts; i++) sequences[i] = malloc(num_presses * sizeof(ssize_t));
-	size_t sequence_idx = 0;
-
-	// storing each sequence (hardcoded number of loops currently
-	for (size_t i = 0; i < num_buttons; i++) {
-		for (size_t j = 0; j < num_buttons; j++) {
-			for (size_t k = 0; k < num_buttons; k++) {
-				ssize_t *seq = sequences[sequence_idx++];
-				*seq 	   = i;
-				*(seq + 1) = j;
-				*(seq + 2) = k;
-			}
-			ssize_t *seq = sequences[sequence_idx++];
-			*seq 	   = i;
-			*(seq + 1) = j;
-			*(seq + 2) = -1;
-		}
-		ssize_t *seq = sequences[sequence_idx++];
-		*seq 	   = i;
-		*(seq + 1) = -1;
-		*(seq + 2) = -1;
-	}
-
-	// looping through each sequence and storing output
-	for (size_t i = 0; i < num_output_opts; i++) {
-		press_sequence(sequences[i], output[i], buttons, num_presses);
-
-	}
-
 	uint64_t res = 0;
-	// loop through outputs and multiyply each option unless we already had the output
-	for (size_t i = 0; i < num_output_opts; i++) {
-		char *out = output[i];
-		if (*out == '\0') continue;
-
-		res += atol(out);
-		for (size_t j = i + 1; j < num_output_opts; j++) {
-			if (strcmp(output[i], output[j]) == 0) {
-				for (char *outputj_it = output[j]; *outputj_it != '\0'; outputj_it++) *outputj_it = '\0';
-			}
-		}
+	vec *history = vec_init();
+	for (size_t i = 0; i < num_buttons; i++) {
+		press_button(buttons, num_buttons, i, history, &res, 0);
 	}
+
 
 	printf("%lu\n", res);
 
-	for (size_t i = 0; i < num_output_opts; i++) {
-		free(output[i]);
-		free(sequences[i]);
-	}
-	free(sequences);
-	free(output);
+	free(history->values);
+	free(history);
 	free(buttons);
 	free(line);
 	return 0;
